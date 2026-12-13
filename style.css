@@ -41,3 +41,10 @@ progress{width:100%;height:.85rem;accent-color:#24745f;display:block;margin:.36r
 #session-footer a,.text-button{min-height:44px;display:inline-flex;align-items:center;margin-right:.6rem}
 .text-button{border:0;padding:0;background:none;color:#184c40;text-decoration:underline}
 .first-score{font-weight:700;color:#235b4e}
+
+.feedback .correction-answer{display:grid;gap:.2rem;margin:.55rem 0;padding:.65rem .75rem;background:#fff;border-radius:8px;line-height:1.18;overflow-wrap:anywhere}
+.correction-label{font-size:.82rem;font-weight:750}
+.correction-answer strong{font-size:clamp(1.85rem,5.4vw,2.65rem);font-weight:820}
+.feedback .previous-answer{font-size:.94rem}
+#next{width:100%}
+#sujet #next:disabled{background:#e8edeb;color:#344d45;border-color:#b3cec4;cursor:default}

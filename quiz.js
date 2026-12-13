@@ -9,6 +9,8 @@ const el = (name, text, cls) => {
   return node;
 };
 const MAX_ATTEMPTS = 3;
+const CORRECTION_DELAY_MS = 3000;
+let unlockAt = 0, unlockTimer;
 const expected = q => q.choices ? q.choices[0] : q.accepted[0];
 let tiles = [], selected = [];
 function mixedTiles(answer) {
@@ -89,6 +91,7 @@ function focusOn(node) {
   node.scrollIntoView({block:'nearest', behavior:'instant'});
 }
 function render() {
+  clearTimeout(unlockTimer);
   const total = questions.length, mastered = total - record.queue.length;
   $('progress-label').textContent = `${mastered} sur ${total} validées`;
   $('remaining').textContent = `${record.queue.length} à faire`;
@@ -171,16 +174,28 @@ function showFeedback() {
   const q = byId[id], stats = record.stats[id];
   const fb = $('feedback'); fb.className = correct ? 'feedback is-right' : 'feedback is-wrong';
   const message = correct ? (stats.done ? 'Bonne réponse. Question validée !' : 'Bonne réponse. Encore une réussite la prochaine fois pour valider.') : '3 essais terminés. Cette question reviendra.';
-  const answer = el('p'); answer.append(el('strong', 'Réponse : '), document.createTextNode(expected(q)));
+  const answer = el('p', '', 'correction-answer');
+  answer.append(el('span', 'Réponse correcte', 'correction-label'), el('strong', expected(q)));
   const why = el('p'); why.append(el('strong', 'Pourquoi ? '), document.createTextNode(q.why));
   fb.replaceChildren(el('strong', message), answer, why);
-  if (!correct) fb.children[0].after(el('p', `Ta dernière réponse : ${submitted}`));
+  if (!correct) fb.append(el('p', `Ta dernière réponse : ${submitted}`, 'previous-answer'));
   $('answer').hidden = true; fb.hidden = false; $('next').hidden = false;
   if (record.queue.length === 1 && record.queue[0] === id) {
     $('next').textContent = 'Masquer le corrigé et réessayer';
     fb.append(el('p', 'C’est la dernière question à reprendre. Masque le corrigé et réponds de mémoire, quand tu es prêt.'));
   } else if (!record.queue.length) $('next').textContent = 'Voir mon bilan';
   else $('next').textContent = 'Question suivante';
+  const next = $('next');
+  const nextLabel = next.textContent;
+  next.disabled = true;
+  unlockAt = performance.now() + CORRECTION_DELAY_MS;
+  function updateLock() {
+    const remaining = unlockAt - performance.now();
+    next.disabled = remaining > 0;
+    next.textContent = remaining > 0 ? `Attends ${Math.ceil(remaining / 1000)} s` : nextLabel;
+    if (remaining > 0) unlockTimer = setTimeout(updateLock, remaining % 1000 || 1000);
+  }
+  updateLock();
   focusOn(fb);
 }
 $('answer').addEventListener('submit', (e) => {
@@ -216,7 +231,7 @@ $('answer').addEventListener('submit', (e) => {
   save(); showFeedback();
 });
 $('next').addEventListener('click', () => {
-  if (!record?.pending) return;
+  if (!record?.pending || $('next').disabled || performance.now() < unlockAt) return;
   delete record.pending; save(); render();
 });
 $('start').addEventListener('click', () => record ? openSession() : begin());
