@@ -1,3 +1,3 @@
-# Le réseau local (LAN)
+# Le réseau local (LAN) · Technologie 5e
 
-Évaluation de technologie niveau 5e, avec corrigés, fiche de révision et entraînement à l’oral. Le site ne demande aucun compte et ne collecte pas les réponses. Les crédits et licences des photos sont indiqués dans la page.
+Quiz interactif PB2 : textes à trous, QCM et rappels ciblés. Une question manquée revient jusqu’à deux bonnes réponses de suite. La progression reste dans le navigateur. Le site comprend une fiche de révision et une préparation à l’oral. Aucun compte ni service externe nécessaire.
