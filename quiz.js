@@ -118,8 +118,7 @@ function render() {
     const heading = el('h3', 'Parcours terminé !'); heading.tabIndex = -1;
     $('summary').replaceChildren(heading,
       el('p', `Tu as validé les ${total} questions. Chaque question ratée a ensuite été réussie deux fois de suite.`),
-      el('p', `Questions avec une erreur au premier essai : ${errors.length} sur ${total}.`, 'first-score'),
-      el('p', 'Pour vérifier que tu sais expliquer le cours, essaie de redessiner le réseau et de raconter comment tu ferais le test dans Filius, sans regarder la fiche.'));
+      el('p', `Questions avec une erreur au premier essai : ${errors.length} sur ${total}.`, 'first-score'));
     $('summary').hidden = false; focusOn(heading); return;
   }
   const q = byId[record.pending?.id || record.queue[0]];
