@@ -1,7 +1,9 @@
-import {questions} from './questions.js?v=lan3';
+import {questions} from './questions.js?v=lan5';
 const $ = (id) => document.getElementById(id);
 const byId = Object.fromEntries(questions.map(q => [q.id, q]));
 const key = 'pb2-lan-quiz.v2';
+const newPhotoIds = ['identify-laptop', 'identify-tablet', 'identify-phone'];
+const freshStats = () => ({done:false, missed:false, streak:0});
 const el = (name, text, cls) => {
   const node = document.createElement(name);
   if (text) node.textContent = text;
@@ -43,6 +45,12 @@ function load() {
   try {
     const candidate = JSON.parse(localStorage.getItem(key));
     if (candidate && Array.isArray(candidate.queue) && candidate.stats &&
+        Object.keys(candidate.stats).length === questions.length - newPhotoIds.length &&
+        questions.every(({id}) => Object.hasOwn(candidate.stats, id) === !newPhotoIds.includes(id))) {
+      for (const id of newPhotoIds) candidate.stats[id] = freshStats();
+      candidate.queue.push(...newPhotoIds);
+    }
+    if (candidate && Array.isArray(candidate.queue) && candidate.stats &&
         Object.keys(candidate.stats).length === questions.length &&
         questions.every(({id}) => candidate.stats[id] && typeof candidate.stats[id].done === 'boolean' &&
           typeof candidate.stats[id].missed === 'boolean' && Number.isInteger(candidate.stats[id].streak)) &&
@@ -58,7 +66,7 @@ function load() {
 }
 function begin() {
   const queue = storageLoaded ? shuffle(questions.map(q => q.id)) : questions.map(q => q.id);
-  record = {queue, tries:0, stats: Object.fromEntries(questions.map(q => [q.id, {done:false, missed:false, streak:0}]))};
+  record = {queue, tries:0, stats: Object.fromEntries(questions.map(q => [q.id, freshStats()]))};
   storageLoaded = true;
   save();
   openSession();
@@ -67,7 +75,10 @@ const visuals = {
   switch: ['switch.jpg', 'Boîtier à plusieurs ports identiques avec deux câbles branchés'],
   router: ['router.jpg', 'Boîtier à deux antennes et voyants en façade'],
   cable: ['cable.jpg', 'Câble bleu avec une petite fiche transparente'],
-  server: ['server.jpg', 'Plusieurs machines dans une baie, reliées par des câbles']
+  server: ['server.jpg', 'Plusieurs machines dans une baie, reliées par des câbles'],
+  ordinateur: ['ordinateur.jpg', 'Écran ouvert et relié par une charnière à un clavier intégré'],
+  tablette: ['tablette.jpg', 'Grand écran horizontal sans clavier, plus large que le crayon posé à côté'],
+  telephone: ['telephone.jpg', 'Écran vertical étroit sans clavier, plus court que le crayon posé à côté']
 };
 function showVisual(name) {
   const root = $('visual');
@@ -116,6 +127,7 @@ function render() {
   $('kind').textContent = (record.stats[q.id].missed ? 'À revoir · ' : '') + (q.choices ? 'QCM' : 'Texte à trous');
   $('prompt').textContent = q.prompt;
   showVisual(q.visual);
+  if (newPhotoIds.includes(q.id)) $('visual').firstElementChild?.classList.add('is-identification');
   if (record.pending) { showFeedback(); return; }
   updateAttempt();
   if (q.choices) {

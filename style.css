@@ -48,3 +48,5 @@ progress{width:100%;height:.85rem;accent-color:#24745f;display:block;margin:.36r
 .feedback .previous-answer{font-size:.94rem}
 #next{width:100%}
 #sujet #next:disabled{background:#e8edeb;color:#344d45;border-color:#b3cec4;cursor:default}
+
+.quiz-photo.is-identification img{height:clamp(183px,55vw,260px)}
