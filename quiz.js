@@ -1,4 +1,4 @@
-import {questions} from './questions.js?v=lan2';
+import {questions} from './questions.js?v=lan3';
 const $ = (id) => document.getElementById(id);
 const byId = Object.fromEntries(questions.map(q => [q.id, q]));
 const key = 'pb2-lan-quiz.v2';
@@ -8,8 +8,17 @@ const el = (name, text, cls) => {
   if (cls) node.className = cls;
   return node;
 };
-const normalize = (v) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase().replace(/[’‘]/g, "'").trim().replace(/[.!?]+$/, '').replace(/\s*\.\s*/g, '.').replace(/\s+/g, ' ');
+const MAX_ATTEMPTS = 3;
+const expected = q => q.choices ? q.choices[0] : q.accepted[0];
+let tiles = [], selected = [];
+function mixedTiles(answer) {
+  let chars = shuffle([...answer]);
+  if (chars.join('') === answer && new Set(chars).size > 1) {
+    const j = chars.findIndex(ch => ch !== chars[0]);
+    [chars[0], chars[j]] = [chars[j], chars[0]];
+  }
+  return chars;
+}
 function shuffle(list) {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -39,13 +48,15 @@ function load() {
         candidate.queue.length === new Set(candidate.queue).size &&
         candidate.queue.length === questions.filter(q => !candidate.stats[q.id].done).length) {
       record = candidate;
+      if (!Number.isInteger(record.tries) || record.tries < 0 || record.tries >= MAX_ATTEMPTS) record.tries = 0;
+      if (record.pending && (!byId[record.pending.id] || typeof record.pending.correct !== 'boolean' || typeof record.pending.submitted !== 'string')) delete record.pending;
       storageLoaded = true;
     }
   } catch { /* Start a new session if nothing valid can be restored. */ }
 }
 function begin() {
   const queue = storageLoaded ? shuffle(questions.map(q => q.id)) : questions.map(q => q.id);
-  record = {queue, stats: Object.fromEntries(questions.map(q => [q.id, {done:false, missed:false, streak:0}]))};
+  record = {queue, tries:0, stats: Object.fromEntries(questions.map(q => [q.id, {done:false, missed:false, streak:0}]))};
   storageLoaded = true;
   save();
   openSession();
@@ -87,7 +98,7 @@ function render() {
   $('feedback').replaceChildren(); $('feedback').hidden = true; $('next').hidden = true;
   $('next').textContent = 'Continuer';
   $('validation').textContent = ''; $('answer').hidden = false; $('fields').replaceChildren();
-  if (!record.queue.length) {
+  if (!record.queue.length && !record.pending) {
     $('card').hidden = true;
     const errors = questions.filter(q => record.stats[q.id].missed);
     const heading = el('h3', 'Parcours terminé !'); heading.tabIndex = -1;
@@ -97,11 +108,13 @@ function render() {
       el('p', 'Pour vérifier que tu sais expliquer le cours, essaie de redessiner le réseau et de raconter comment tu ferais le test dans Filius, sans regarder la fiche.'));
     $('summary').hidden = false; focusOn(heading); return;
   }
-  const q = byId[record.queue[0]];
+  const q = byId[record.pending?.id || record.queue[0]];
   $('topic').textContent = q.topic;
   $('kind').textContent = (record.stats[q.id].missed ? 'À revoir · ' : '') + (q.choices ? 'QCM' : 'Texte à trous');
   $('prompt').textContent = q.prompt;
   showVisual(q.visual);
+  if (record.pending) { showFeedback(); return; }
+  updateAttempt();
   if (q.choices) {
     const fieldset = el('fieldset'); fieldset.append(el('legend', 'Choisis une réponse.'));
     for (const i of shuffle(q.choices.map((_, i) => i))) {
@@ -111,11 +124,7 @@ function render() {
     }
     $('fields').append(fieldset);
   } else {
-    const label = el('label', 'Ta réponse', 'field-label'); label.htmlFor = 'blank';
-    const input = el('input'); input.id = 'blank'; input.name = 'blank'; input.type = 'text';
-    input.setAttribute('aria-describedby', 'prompt'); input.autocomplete = 'off';
-    input.autocapitalize = 'off'; input.spellcheck = false; input.enterKeyHint = 'done'; input.maxLength = 100;
-    $('fields').append(label, input);
+    renderTiles(q);
   }
   focusOn($('prompt'));
 }
@@ -123,45 +132,97 @@ function openSession() {
   $('quiz-intro').hidden = true; $('session').hidden = false;
   storageNote(); render();
 }
-$('answer').addEventListener('submit', (e) => {
-  e.preventDefault();
-  if ($('answer').hidden || !record?.queue.length) return;
-  const id = record.queue[0], q = byId[id], f = new FormData(e.currentTarget);
-  const submitted = q.choices ? f.get('choice') : f.get('blank')?.trim();
-  if (!submitted) {
-    $('validation').textContent = q.choices ? 'Choisis une réponse avant de valider.' : 'Tape ta réponse avant de valider.';
-    $('fields').querySelector('input')?.focus(); return;
+function updateAttempt() {
+  $('attempt').textContent = `Essai ${record.tries + 1} sur ${MAX_ATTEMPTS}`;
+}
+function renderTiles(q) {
+  tiles = mixedTiles(expected(q)); selected = [];
+  const instruction = el('p', /[^a-zà-ÿ]/i.test(expected(q)) ? 'Clique sur les tuiles dans le bon ordre.' : 'Clique sur les lettres dans le bon ordre.', 'tile-instruction');
+  const output = el('div', '', 'tile-output'); output.setAttribute('aria-live', 'polite');
+  const bank = el('div', '', 'tile-bank'); bank.setAttribute('role', 'group'); bank.setAttribute('aria-label', 'Tuiles mélangées');
+  const actions = el('div', '', 'tile-actions');
+  const undo = el('button', 'Effacer la dernière', 'text-button'); undo.type = 'button';
+  const clear = el('button', 'Tout effacer', 'text-button'); clear.type = 'button';
+  const buttons = tiles.map((char, i) => {
+    const button = el('button', char === ' ' ? '␣' : char, 'tile'); button.type = 'button';
+    if (char === ' ' || char === '.') button.setAttribute('aria-label', char === ' ' ? 'Espace' : 'Point');
+    button.addEventListener('click', () => {
+      if (selected.includes(i)) return;
+      selected.push(i); update();
+      $('validation').textContent = '';
+      (buttons.find((_, j) => !selected.includes(j)) || $('submit')).focus({preventScroll:true});
+    });
+    bank.append(button); return button;
+  });
+  function update() {
+    output.textContent = selected.length ? selected.map(i => tiles[i]).join('') : 'Ta réponse apparaîtra ici';
+    output.classList.toggle('is-empty', !selected.length);
+    buttons.forEach((button, i) => button.disabled = selected.includes(i));
+    undo.setAttribute('aria-disabled', String(!selected.length));
+    clear.setAttribute('aria-disabled', String(!selected.length));
   }
-  const correct = q.choices ? submitted === '0' : q.accepted.some(a => normalize(a) === normalize(submitted));
-  const stats = record.stats[id];
-  record.queue.shift();
-  if (correct) {
-    stats.streak++;
-    stats.done = !stats.missed || stats.streak >= 2;
-  } else {
-    stats.missed = true; stats.streak = 0;
-  }
-  if (!stats.done) record.queue.push(id);
-  save();
-  const fb = $('feedback');
-  fb.className = correct ? 'feedback is-right' : 'feedback is-wrong';
-  const message = correct ? (stats.done ? 'Bonne réponse. Question validée !' : 'Bonne réponse. Encore une réussite à la prochaine reprise pour valider.') : 'Pas encore. Cette question reviendra.';
-  fb.append(el('strong', message));
-  if (!correct) fb.append(el('p', `Ta réponse : ${q.choices ? q.choices[Number(submitted)] : submitted}`),
-    el('p', `Réponse attendue : ${q.choices ? q.choices[0] : q.accepted[0]}`));
-  fb.append(el('p', q.why));
+  undo.addEventListener('click', () => { selected.pop(); update(); $('validation').textContent = ''; });
+  clear.addEventListener('click', () => { selected = []; update(); $('validation').textContent = ''; });
+  actions.append(undo, clear);
+  $('fields').append(instruction, output, bank, actions); update();
+}
+function showFeedback() {
+  const {id, correct, submitted} = record.pending;
+  const q = byId[id], stats = record.stats[id];
+  const fb = $('feedback'); fb.className = correct ? 'feedback is-right' : 'feedback is-wrong';
+  const message = correct ? (stats.done ? 'Bonne réponse. Question validée !' : 'Bonne réponse. Encore une réussite la prochaine fois pour valider.') : '3 essais terminés. Cette question reviendra.';
+  const answer = el('p'); answer.append(el('strong', 'Réponse : '), document.createTextNode(expected(q)));
+  const why = el('p'); why.append(el('strong', 'Pourquoi ? '), document.createTextNode(q.why));
+  fb.replaceChildren(el('strong', message), answer, why);
+  if (!correct) fb.children[0].after(el('p', `Ta dernière réponse : ${submitted}`));
   $('answer').hidden = true; fb.hidden = false; $('next').hidden = false;
   if (record.queue.length === 1 && record.queue[0] === id) {
     $('next').textContent = 'Masquer le corrigé et réessayer';
     fb.append(el('p', 'C’est la dernière question à reprendre. Masque le corrigé et réponds de mémoire, quand tu es prêt.'));
   } else if (!record.queue.length) $('next').textContent = 'Voir mon bilan';
+  else $('next').textContent = 'Question suivante';
   focusOn(fb);
+}
+$('answer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if ($('answer').hidden || record?.pending || !record?.queue.length) return;
+  const id = record.queue[0], q = byId[id];
+  const submitted = q.choices ? new FormData(e.currentTarget).get('choice') : selected.map(i => tiles[i]).join('');
+  if (q.choices ? submitted === null : selected.length !== tiles.length) {
+    $('validation').textContent = q.choices ? 'Choisis une réponse avant de valider.' : 'Place toutes les tuiles avant de valider.';
+    return;
+  }
+  const correct = q.choices ? submitted === '0' : submitted === expected(q);
+  const stats = record.stats[id];
+  if (!correct) {
+    stats.missed = true; stats.streak = 0;
+    record.tries++;
+    if (record.tries < MAX_ATTEMPTS) {
+      save(); updateAttempt();
+      if (q.choices) $('fields').querySelectorAll('input').forEach(input => { input.checked = false; });
+      else renderTiles(q);
+      const left = MAX_ATTEMPTS - record.tries;
+      $('validation').textContent = `Pas encore. Il te reste ${left} essai${left === 1 ? '' : 's'}.`;
+      focusOn($('validation')); return;
+    }
+  } else {
+    stats.streak++;
+    stats.done = !stats.missed || stats.streak >= 2;
+  }
+  record.queue.shift();
+  if (!stats.done) record.queue.push(id);
+  record.tries = 0;
+  record.pending = {id, correct, submitted:q.choices ? q.choices[Number(submitted)] : submitted};
+  save(); showFeedback();
 });
-$('next').addEventListener('click', render);
+$('next').addEventListener('click', () => {
+  if (!record?.pending) return;
+  delete record.pending; save(); render();
+});
 $('start').addEventListener('click', () => record ? openSession() : begin());
 $('restart').addEventListener('click', () => {
   if (window.confirm('Recommencer effacera ta progression sur cet appareil. Continuer ?')) begin();
 });
 load();
-if (record) $('start').textContent = record.queue.length ? 'Reprendre le quiz' : 'Voir mon bilan';
+if (record) $('start').textContent = (record.queue.length || record.pending) ? 'Reprendre le quiz' : 'Voir mon bilan';
 $('start').hidden = false;

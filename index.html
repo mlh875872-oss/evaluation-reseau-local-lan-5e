@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Évaluation de technologie 5e sur le réseau local : matériel, câblage, adresse IP, masque et test ping dans Filius."><title>Le réseau local (LAN) · Évaluation 5e</title><link rel="stylesheet" href="style.css?v=lan2"><script type="module" src="quiz.js?v=lan2"></script></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Évaluation de technologie 5e sur le réseau local : matériel, câblage, adresse IP, masque et test ping dans Filius."><title>Le réseau local (LAN) · Évaluation 5e</title><link rel="stylesheet" href="style.css?v=lan3"><script type="module" src="quiz.js?v=lan3"></script></head>
 <body><main><header><p class="tag">TECHNOLOGIE · 5e · PB2</p><h1>Le réseau local (LAN)</h1><p class="lead">Le collège reçoit de nouveaux ordinateurs. À toi de les raccorder, de vérifier qu’ils communiquent et de dépanner le poste qui ne répond pas.</p><p class="tag">Quiz adaptatif · Textes à trous et QCM</p><nav aria-label="Sommaire"><a href="#sujet">Faire l’évaluation</a><a href="#revision">Réviser le cours</a><a href="#oral">Préparer l’oral</a></nav></header>
 <section id="sujet" aria-labelledby="quiz-title">
 <p class="tag">ENTRAÎNEMENT INTERACTIF</p><h2 id="quiz-title">À toi de jouer</h2>
 <noscript><p>Le quiz a besoin de JavaScript. La fiche de révision reste accessible ci-dessous.</p></noscript>
 <div id="quiz-intro">
-<p>Choisis une réponse ou tape le mot qui manque. En cas d’erreur, lis l’explication : la question reviendra plus tard. Il faudra ensuite réussir cette question deux fois de suite, sans le corrigé affiché.</p>
+<p>Choisis une réponse ou clique sur les lettres mélangées pour compléter le texte. Après 3 erreurs sur la même question, lis la réponse expliquée, puis passe à la suivante. Une question où tu t’es trompé revient pour que tu la réussisses 2 fois de suite.</p>
 <button type="button" class="primary" id="start" hidden>Commencer le quiz</button>
 </div>
 <div id="session" hidden>
@@ -15,7 +15,7 @@
 <div class="question-meta"><span id="topic"></span><span id="kind"></span></div>
 <h3 id="prompt" tabindex="-1"></h3><div id="visual"></div>
 <form id="answer" aria-labelledby="prompt">
-<div id="fields"></div><p id="validation" role="status"></p>
+<p id="attempt" class="attempt"></p><div id="fields"></div><p id="validation" role="status" tabindex="-1"></p>
 <button type="submit" class="primary" id="submit">Valider</button>
 </form>
 <div id="feedback" tabindex="-1" hidden></div>
